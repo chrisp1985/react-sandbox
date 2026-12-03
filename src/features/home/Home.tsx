@@ -16,14 +16,29 @@ export const Home = () => {
   </Panel>
   <Panel colour="secondary">
       <CustomCard>
-          <h2>{homeContent.projects.line1}</h2>
-          <p>{homeContent.projects.line2}</p>
+          <h2>{homeContent.playground.line1}</h2>
+          <p>{homeContent.playground.line2}</p>
           <ul>
-            {homeContent.projects.items.map((item, index) => (
+            {homeContent.playground.items.map((item, index) => (
               <li key={index}>{item}</li>
             ))}
           </ul>
       </CustomCard>
   </Panel>
+  <Panel colour="primary">
+      <CustomCard>
+          <h2>{homeContent.projects.line1}</h2>
+          <p>{homeContent.projects.line2}</p>
+          <p>{homeContent.projects.line3}</p>
+      </CustomCard>
+  </Panel>  
+  <Panel colour="secondary">
+      <CustomCard>
+          <h2>{homeContent.ai.line1}</h2>
+          <p>{homeContent.ai.line2}</p>
+          <p>{homeContent.ai.line3}</p>
+          <p>{homeContent.ai.line4}</p>
+      </CustomCard>
+  </Panel>    
 </>
 );};

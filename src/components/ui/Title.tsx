@@ -1,7 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import wilbur from "../../assets/images/wilbur.jpg";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useTheme } from "@mui/material/styles";
+import { alpha, useTheme } from "@mui/material/styles";
 
 export const Title = ({ text }: { text: string }) => {
     const theme = useTheme();
@@ -20,7 +20,7 @@ export const Title = ({ text }: { text: string }) => {
           textAlign: "center",
         }}>
         {/* Overlay */}
-        <Box sx={{ position: "absolute", inset: 0, backgroundColor: "rgba(18, 1, 49, 0.78)" }} />
+        <Box sx={{ position: "absolute", inset: 0, backgroundColor: alpha(theme.palette.nav.background, 0.78) }} />
         <Typography variant="h1"
   sx={{
     position: "relative",
