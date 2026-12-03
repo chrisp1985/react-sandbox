@@ -1,5 +1,6 @@
 import { getPlayers, deletePlayer } from '../../api/players';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Alert, AlertTitle } from '@mui/material';
 
 export const PlayersList = () => {
     const queryClient = useQueryClient();
@@ -29,10 +30,10 @@ export const PlayersList = () => {
 
     if (isError) {
         return (
-            <>
-                <p>Error: {error.message}</p>
-                <p>HINT: Check that the NestJS server is running.</p>
-            </>
+            <Alert severity="error">
+                <AlertTitle>Error: {error.message}</AlertTitle>
+                Hint: Check that the NestJS server is running.
+            </Alert>
         );
     }
 
@@ -42,7 +43,9 @@ export const PlayersList = () => {
 
     return (
         <>
-        {deleteMutation.isError && <p>Error: {deleteMutation.error.message}</p>}
+        {deleteMutation.isError && (
+            <Alert severity="error">Error: {deleteMutation.error.message}</Alert>
+        )}
         <ul>
         {data.data.map((player) => (
             <li key={player.playerNo}>
