@@ -6,6 +6,7 @@ import { NFLSearch } from '../features/nfl/NFLSearch.tsx';
 import { RandMRest } from '../features/rickmorty/RandMRest.tsx';
 import ElexonBMRSPage from '../features/energy/ElexonBMRSPage.tsx';
 import PlayersPage from '../features/players/PlayersPage.tsx';
+import AcademyPage from '../features/academy/AcademyPage.jsx';
 
 export const MyRoutes = () => {
     return (
@@ -18,6 +19,7 @@ export const MyRoutes = () => {
             <Route path="/projects/randmrest" element={<RandMRest />} />
             <Route path="/projects/elexon" element={<ElexonBMRSPage />} />
             <Route path="/projects/players" element={<PlayersPage />} />
+            <Route path="/projects/academy" element={<AcademyPage />} />            
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </>
