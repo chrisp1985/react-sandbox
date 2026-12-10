@@ -21,6 +21,7 @@ type TimelineItem = {
     id: string;
     title: string;
     detail?: string;
+    toolName?: string;
     kind: 'llm' | 'tool';
     status: 'running' | 'completed' | 'failed';
     durationMs?: number;
@@ -80,6 +81,7 @@ function buildTimeline(
                 items.set(event.toolCallId, {
                     id: event.toolCallId,
                     title: formatToolName(event.toolName),
+                    toolName: event.toolName,
                     detail: JSON.stringify(event.input),
                     kind: 'tool',
                     status: 'running',
@@ -214,6 +216,28 @@ export const AgentExecutionTimeline = ({
                                 variant="outlined"
                             />
                         </Stack>
+
+                        {item.toolName && (
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ mt: 1 }}
+                            >
+                                Tool:{' '}
+                                <Box
+                                    component="code"
+                                    sx={{
+                                        bgcolor: 'action.hover',
+                                        px: 1,
+                                        py: 0.5,
+                                        borderRadius: 1,
+                                        fontFamily: 'monospace',
+                                    }}
+                                >
+                                    {item.toolName}
+                                </Box>
+                            </Typography>
+                        )}                        
 
                         {item.detail && (
                             <Typography
