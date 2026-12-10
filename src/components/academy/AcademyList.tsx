@@ -75,7 +75,10 @@ export const AcademyList = () => {
             <Stack spacing={4} sx={{ mt: 3 }}>
                 <AcademyPlayerEvidence player={selectedPlayer} />
 
-                <AcademyAssessment player={selectedPlayer} />
+                <AcademyAssessment
+                    key={selectedPlayer.playerId}
+                    player={selectedPlayer}
+                />
             </Stack>
         )}   
         </>
