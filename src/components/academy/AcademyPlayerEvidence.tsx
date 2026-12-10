@@ -1,4 +1,5 @@
 import type { AcademyPlayer } from '../../api/academy';
+import { PlayerFace } from './PlayerFace';
 import {
     Box,
     Card,
@@ -26,16 +27,37 @@ export const AcademyPlayerEvidence = ({
 
     return (
         <Stack spacing={3}>
-            <Box>
-                <Typography variant="h5">
-                    {player.name}
-                </Typography>
+            <Stack direction="row" spacing={2} alignItems="center">
+                <Box
+                    sx={{
+                        borderRadius: 2,
+                        overflow: 'hidden',
+                        border: 1,
+                        borderColor: 'divider',
+                        lineHeight: 0,
+                        flexShrink: 0,
+                    }}
+                >
+                    <PlayerFace
+                        seed={player.playerId}
+                        age={player.age}
+                        position={player.position}
+                        name={player.name}
+                        size={110}
+                    />
+                </Box>
 
-                <Typography color="text.secondary">
-                    {player.playerId} | Age {player.age}
-                    {' | '}{player.position}
-                </Typography>
-            </Box>
+                <Box>
+                    <Typography variant="h5">
+                        {player.name}
+                    </Typography>
+
+                    <Typography color="text.secondary">
+                        {player.playerId} | Age {player.age}
+                        {' | '}{player.position}
+                    </Typography>
+                </Box>
+            </Stack>
 
             <Box
                 sx={{
