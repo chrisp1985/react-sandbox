@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import {
-    streamPromotionAssessment,
+    submitPromotionAssessment,
     type AcademyPlayer,
     type AgentEvent,
     type PromotionAssessmentResult,
 } from '../../api/academy';
+
+import { useAgentRun } from '../../hooks/useAgentRun';
 
 import {
     Stack,
@@ -31,77 +33,88 @@ type AcademyAssessmentProps = {
 export const AcademyAssessment = ({
     player,
 }: AcademyAssessmentProps) => {
-    const [events, setEvents] = useState<AgentEvent[]>([]);
+    const storageKey =
+        `academy-promotion-run:${player.playerId}`;
 
-    const [result, setResult] =
-        useState<PromotionAssessmentResult | null>(null);
+    const [runId, setRunId] = useState<string | null>(
+        () => localStorage.getItem(storageKey),
+    );
 
-    const [running, setRunning] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
 
-    const [error, setError] =
+    const [submissionError, setSubmissionError] =
         useState<string | null>(null);
 
-    const controllerRef =
-        useRef<AbortController | null>(null);
+    const agent = useAgentRun<
+        AgentEvent,
+        PromotionAssessmentResult
+    >(runId);
 
-    useEffect(() => {
-        return () => {
-            controllerRef.current?.abort();
-        };
-    }, []);
+    const events = agent.events.map(
+        event => event.payload,
+    );
+
+    const attempts = events.reduce<AgentEvent[][]>(
+        (groups, event) => {
+            if (
+                event.type === 'agent_started' ||
+                groups.length === 0
+            ) {
+                groups.push([]);
+            }
+
+            groups[groups.length - 1].push(event);
+
+            return groups;
+        },
+        [],
+    );    
+
+    const result =
+        agent.result?.playerId === player.playerId
+            ? agent.result
+            : null;
+
+    const error =
+        submissionError ??
+        agent.error ??
+        (agent.result && !result
+            ? 'Assessment returned an unexpected player'
+            : null);
+
+    const running =
+        submitting ||
+        agent.running ||
+        agent.loadingResult;
 
     const runAssessment = async () => {
-        if (controllerRef.current) {
+        if (running) {
             return;
         }
 
-        const controller = new AbortController();
-
-        controllerRef.current = controller;
-
-        setEvents([]);
-        setResult(null);
-        setError(null);
-        setRunning(true);
+        setSubmitting(true);
+        setSubmissionError(null);
 
         try {
-            const assessment =
-                await streamPromotionAssessment(
+            const submission =
+                await submitPromotionAssessment(
                     player.playerId,
-                    event => {
-                        if (!controller.signal.aborted) {
-                            setEvents(previous => [
-                                ...previous,
-                                event,
-                            ]);
-                        }
-                    },
-                    controller.signal,
                 );
 
-            if (!controller.signal.aborted) {
-                if (assessment.playerId !== player.playerId) {
-                    throw new Error(
-                        'Assessment returned an unexpected player',
-                    );
-                }
+            localStorage.setItem(
+                storageKey,
+                submission.runId,
+            );
 
-                setResult(assessment);
-            }
+            setRunId(submission.runId);
         } catch (error: unknown) {
-            if (!controller.signal.aborted) {
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Assessment failed',
-                );
-            }
+            setSubmissionError(
+                error instanceof Error
+                    ? error.message
+                    : 'Failed to submit assessment',
+            );
         } finally {
-            controllerRef.current = null;
-
-            if (!controller.signal.aborted) {
-                setRunning(false);
-            }
+            setSubmitting(false);
         }
     };
 
@@ -133,16 +146,23 @@ export const AcademyAssessment = ({
                 disabled={running}
                 onClick={runAssessment}
             >
-                {running
-                    ? 'Assessment Running...'
-                    : 'Run Promotion Assessment'}
+                {submitting
+                    ? 'Submitting Assessment...'
+                    : running
+                        ? 'Assessment Running...'
+                        : 'Run Promotion Assessment'}
             </Button>
 
             {running && <LinearProgress />}
 
             {error && (
                 <Alert severity="error">
-                    <AlertTitle>Assessment failed</AlertTitle>
+                    <AlertTitle>
+                        {agent.status === 'failed'
+                            ? 'Assessment failed'
+                            : 'Assessment error'}
+                    </AlertTitle>
+
                     {error}
                 </Alert>
             )}
@@ -159,13 +179,50 @@ export const AcademyAssessment = ({
                             spacing={1}
                             flexWrap="wrap"
                         >
-                            <Chip label={`LLM calls: ${llmCalls}`} />
-                            <Chip label={`Tool calls: ${toolCalls}`} />
+                            <Chip
+                                label={`LLM calls: ${llmCalls}`}
+                            />
 
-                            {running && (
+                            <Chip
+                                label={`Tool calls: ${toolCalls}`}
+                            />
+
+                            {submitting && (
                                 <Chip
                                     color="primary"
-                                    label="Running"
+                                    label="Submitting"
+                                />
+                            )}
+
+                            {!submitting &&
+                                agent.status === 'queued' && (
+                                    <Chip
+                                        color="info"
+                                        label="Queued"
+                                    />
+                                )}
+
+                            {!submitting &&
+                                agent.status === 'processing' && (
+                                    <Chip
+                                        color="primary"
+                                        label="Processing"
+                                    />
+                                )}
+
+                            {agent.running &&
+                                !agent.connected &&
+                                !agent.error && (
+                                    <Chip
+                                        color="warning"
+                                        label="Connecting / reconnecting"
+                                    />
+                                )}
+
+                            {agent.loadingResult && (
+                                <Chip
+                                    color="info"
+                                    label="Retrieving result"
                                 />
                             )}
 
@@ -176,7 +233,7 @@ export const AcademyAssessment = ({
                                 />
                             )}
 
-                            {error && (
+                            {agent.status === 'failed' && (
                                 <Chip
                                     color="error"
                                     label="Failed"
@@ -184,11 +241,52 @@ export const AcademyAssessment = ({
                             )}
                         </Stack>
 
+                        {runId && (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{
+                                    overflowWrap: 'anywhere',
+                                }}
+                            >
+                                Run ID: {runId}
+                            </Typography>
+                        )}
+
                         <Divider />
 
-                        <AgentExecutionTimeline
-                            events={events}
-                        />
+                        {attempts.length === 0 ? (
+                            <AgentExecutionTimeline events={[]} />
+                        ) : (
+                            attempts.map((attempt, index) => (
+                                <Box key={index}>
+                                    {attempts.length > 1 && (
+                                        <Typography
+                                            variant="subtitle1"
+                                            fontWeight={600}
+                                            sx={{ mb: 2 }}
+                                        >
+                                            Execution Attempt {index + 1}
+                                        </Typography>
+                                    )}
+
+                                    <AgentExecutionTimeline
+                                        events={attempt}
+                                    />
+                                </Box>
+                            ))
+                        )}
+
+                        {agent.running && (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                            >
+                                {agent.connected
+                                    ? 'Connected to execution stream'
+                                    : 'Disconnected from execution stream'}
+                            </Typography>
+                        )}
                     </Stack>
                 </CardContent>
             </Card>
@@ -202,9 +300,11 @@ export const AcademyAssessment = ({
 
                         {!result ? (
                             <Typography color="text.secondary">
-                                {running
-                                    ? 'Gathering evidence and evaluating policies...'
-                                    : 'No assessment generated.'}
+                                {agent.loadingResult
+                                    ? 'Retrieving assessment result...'
+                                    : running
+                                        ? 'Gathering evidence and evaluating policies...'
+                                        : 'No assessment generated.'}
                             </Typography>
                         ) : (
                             <>
@@ -230,7 +330,10 @@ export const AcademyAssessment = ({
                                     Assessment Reasons
                                 </Typography>
 
-                                <Box component="ul" sx={{ mt: 0 }}>
+                                <Box
+                                    component="ul"
+                                    sx={{ mt: 0 }}
+                                >
                                     {result.assessment.reasons.map(
                                         (reason, index) => (
                                             <li key={index}>
@@ -242,13 +345,17 @@ export const AcademyAssessment = ({
                                     )}
                                 </Box>
 
-                                {result.assessment.missingEvidence.length > 0 && (
+                                {result.assessment.missingEvidence
+                                    .length > 0 && (
                                     <>
                                         <Typography variant="h6">
                                             Missing Evidence
                                         </Typography>
 
-                                        <Box component="ul" sx={{ mt: 0 }}>
+                                        <Box
+                                            component="ul"
+                                            sx={{ mt: 0 }}
+                                        >
                                             {result.assessment.missingEvidence.map(
                                                 (evidence, index) => (
                                                     <li key={index}>
@@ -303,27 +410,37 @@ export const AcademyAssessment = ({
                                         {
                                             label: 'Duration',
                                             value:
-                                                `${(result.usage.durationMs / 1000).toFixed(2)}s`,
+                                                `${(
+                                                    result.usage.durationMs / 1000
+                                                ).toFixed(2)}s`,
                                         },
                                         {
                                             label: 'LLM Calls',
-                                            value: result.usage.llmCalls,
+                                            value:
+                                                result.usage.llmCalls,
                                         },
                                         {
                                             label: 'Tool Calls',
-                                            value: result.usage.toolCalls,
+                                            value:
+                                                result.usage.toolCalls,
                                         },
                                         {
                                             label: 'Input Tokens',
-                                            value: result.usage.inputTokens.toLocaleString(),
+                                            value:
+                                                result.usage.inputTokens
+                                                    .toLocaleString(),
                                         },
                                         {
                                             label: 'Output Tokens',
-                                            value: result.usage.outputTokens.toLocaleString(),
+                                            value:
+                                                result.usage.outputTokens
+                                                    .toLocaleString(),
                                         },
                                         {
                                             label: 'Policy Citations',
-                                            value: result.assessment.policyChunkIds.length,
+                                            value:
+                                                result.assessment
+                                                    .policyChunkIds.length,
                                         },
                                     ].map(metric => (
                                         <Box

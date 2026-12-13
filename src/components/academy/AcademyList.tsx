@@ -12,7 +12,12 @@ import { AcademyPlayerEvidence } from './AcademyPlayerEvidence';
 import { AcademyAssessment } from './AcademyAssessment';
 
 export const AcademyList = () => {
-    const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
+    const [selectedPlayerId, setSelectedPlayerId] =
+        useState<string>(
+            () => localStorage.getItem(
+                'academy-selected-player',
+            ) ?? '',
+        );
     const {
             data: players = [],
             isPending,
@@ -56,9 +61,16 @@ export const AcademyList = () => {
                 labelId="academy-player-label"
                 value={selectedPlayerId}
                 label="Academy player"
-                onChange={(event) =>
-                    setSelectedPlayerId(event.target.value)
-                }
+                onChange={(event) => {
+                    const playerId = event.target.value;
+
+                    localStorage.setItem(
+                        'academy-selected-player',
+                        playerId,
+                    );
+
+                    setSelectedPlayerId(playerId);
+                }}
             >
                 {players.map(player => (
                     <MenuItem

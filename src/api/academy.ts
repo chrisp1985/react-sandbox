@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { AgentRunSubmission } from './agentRuns';
 
 export type AcademyPosition = 'GK' | 'DF' | 'MF' | 'FW';
 
@@ -205,4 +206,14 @@ type AssessmentStreamMessage =
         await reader.cancel().catch(() => {});
         reader.releaseLock();
     }
+}
+
+export async function submitPromotionAssessment(
+    playerId: string,
+): Promise<AgentRunSubmission> {
+    const response = await axios.post<AgentRunSubmission>(
+        `${API_URL}/academy/${encodeURIComponent(playerId)}/promotion-assessments`,
+    );
+
+    return response.data;
 }
