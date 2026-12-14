@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
     submitPromotionAssessment,
@@ -50,6 +50,15 @@ export const AcademyAssessment = ({
         PromotionAssessmentResult
     >(runId);
 
+    useEffect(() => {
+        if (
+            agent.runMissing &&
+            localStorage.getItem(storageKey) === runId
+        ) {
+            localStorage.removeItem(storageKey);
+        }
+    }, [agent.runMissing, storageKey, runId]);    
+
     const events = agent.events.map(
         event => event.payload,
     );
@@ -88,7 +97,7 @@ export const AcademyAssessment = ({
         agent.loadingResult;
 
     const runAssessment = async () => {
-        if (running) {
+        if (running || agent.connectionError) {
             return;
         }
 
@@ -143,7 +152,7 @@ export const AcademyAssessment = ({
             <Button
                 variant="contained"
                 startIcon={<AutoAwesomeIcon />}
-                disabled={running}
+                disabled={running || Boolean(agent.connectionError)}
                 onClick={runAssessment}
             >
                 {submitting
@@ -152,6 +161,24 @@ export const AcademyAssessment = ({
                         ? 'Assessment Running...'
                         : 'Run Promotion Assessment'}
             </Button>
+
+            {agent.connectionError && (
+                <Alert
+                    severity="warning"
+                    action={
+                        <Button
+                            color="inherit"
+                            size="small"
+                            onClick={agent.retryConnection}
+                        >
+                            Retry
+                        </Button>
+                    }
+                >
+                    <AlertTitle>Connection interrupted</AlertTitle>
+                    {agent.connectionError}
+                </Alert>
+            )}            
 
             {running && <LinearProgress />}
 

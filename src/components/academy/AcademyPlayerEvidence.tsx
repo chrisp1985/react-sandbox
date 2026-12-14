@@ -8,7 +8,10 @@ import {
     Stack,
     Alert,
     LinearProgress,
+    Divider
 } from '@mui/material';
+
+import { ReadinessIndicator } from './ReadinessIndicator';
 
 type AcademyPlayerEvidenceProps = {
     player: AcademyPlayer;
@@ -23,7 +26,14 @@ export const AcademyPlayerEvidence = ({
         player.trainingAttendance,
         player.disciplinaryIncidents,
         player.coachAssessment,
-    ].some(value => value === null);
+        player.mentoringSessions,
+        player.technicalReadiness,
+        player.tacticalReadiness,
+        player.physicalReadiness,
+        player.consistentPerformance,
+        player.professionalConductAssessment,
+        player.feedbackAssessment,
+    ].some(value => value == null);
 
     return (
         <Stack spacing={3}>
@@ -128,7 +138,104 @@ export const AcademyPlayerEvidence = ({
                         </Typography>
                     </CardContent>
                 </Card>         
-            </Box>            
+            </Box>  
+
+            <Typography variant="h6">
+                Promotion Readiness
+            </Typography>
+
+            <Card variant="outlined">
+                <CardContent>
+                    <Stack spacing={2}>
+                        <Stack
+                            direction="row"
+                            alignItems="center"
+                            justifyContent="space-between"
+                        >
+                            <Typography>
+                                Senior mentoring sessions
+                            </Typography>
+
+                            <Typography fontWeight={600}>
+                                {player.mentoringSessions == null
+                                    ? 'Unknown'
+                                    : `${player.mentoringSessions} completed`}
+                            </Typography>
+                        </Stack>
+
+                        <Divider />
+
+                        <ReadinessIndicator
+                            label="Technical readiness"
+                            value={player.technicalReadiness}
+                        />
+
+                        <ReadinessIndicator
+                            label="Tactical readiness"
+                            value={player.tacticalReadiness}
+                        />
+
+                        <ReadinessIndicator
+                            label="Physical readiness"
+                            value={player.physicalReadiness}
+                        />
+
+                        <ReadinessIndicator
+                            label="Consistent performance"
+                            value={player.consistentPerformance}
+                        />
+                    </Stack>
+                </CardContent>
+            </Card>                     
+
+            <Typography variant="h6">
+                Coaching Assessments
+            </Typography>
+
+            <Card variant="outlined">
+                <CardContent>
+                    <Stack spacing={2}>
+                        {[
+                            {
+                                label: 'Professional conduct',
+                                value: player.professionalConductAssessment,
+                            },
+                            {
+                                label: 'Response to feedback',
+                                value: player.feedbackAssessment,
+                            },
+                            {
+                                label: 'General coach assessment',
+                                value: player.coachAssessment,
+                            },
+                        ].map((assessment, index) => (
+                            <Box key={assessment.label}>
+                                {index > 0 && (
+                                    <Divider sx={{ mb: 2 }} />
+                                )}
+
+                                <Typography
+                                    color="text.secondary"
+                                    variant="subtitle2"
+                                    sx={{ mb: 1 }}
+                                >
+                                    {assessment.label}
+                                </Typography>
+
+                                <Typography
+                                    color={
+                                        assessment.value == null
+                                            ? 'text.secondary'
+                                            : 'text.primary'
+                                    }
+                                >
+                                    {assessment.value ?? 'Unknown'}
+                                </Typography>
+                            </Box>
+                        ))}
+                    </Stack>
+                </CardContent>
+            </Card>             
 
             {hasMissingEvidence && (
                 <Alert severity="warning">

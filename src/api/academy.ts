@@ -13,6 +13,13 @@ export interface AcademyPlayer {
   trainingAttendance: number | null;
   disciplinaryIncidents: number | null;
   coachAssessment: string | null;
+mentoringSessions: number | null;
+technicalReadiness: boolean | null;
+tacticalReadiness: boolean | null;
+physicalReadiness: boolean | null;
+consistentPerformance: boolean | null;
+professionalConductAssessment: string | null;
+feedbackAssessment: string | null;  
 }
 
 const API_URL = 'http://localhost:8082';

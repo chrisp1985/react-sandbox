@@ -1,161 +1,196 @@
-import { useEffect, useState } from 'react';
-
+import { useEffect, useState } from "react";
+import axios from "axios";
 import {
-    connectAgentRun,
-    getAgentRun,
-    type AgentRunStatus,
-    type PersistedAgentEvent,
-} from '../api/agentRuns';
+  connectAgentRun,
+  getAgentRun,
+  type AgentRunStatus,
+  type PersistedAgentEvent,
+} from "../api/agentRuns";
 
-export function useAgentRun<TEvent, TResult>(
-    runId: string | null,
-) {
-    const [events, setEvents] = useState<
-        PersistedAgentEvent<TEvent>[]
-    >([]);
+export function useAgentRun<TEvent, TResult>(runId: string | null) {
+  const [events, setEvents] = useState<PersistedAgentEvent<TEvent>[]>([]);
 
-    const [status, setStatus] =
-        useState<AgentRunStatus | null>(null);
+  const [status, setStatus] = useState<AgentRunStatus | null>(null);
 
-    const [result, setResult] =
-        useState<TResult | null>(null);
+  const [result, setResult] = useState<TResult | null>(null);
 
-    const [error, setError] =
-        useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-    const [connected, setConnected] =
-        useState(false);
+  const [connected, setConnected] = useState(false);
 
-    const [loadingResult, setLoadingResult] =
-        useState(false);
+  const [loadingResult, setLoadingResult] = useState(false);
 
-    useEffect(() => {
-        setEvents([]);
-        setStatus(runId ? 'queued' : null);
-        setResult(null);
-        setError(null);
-        setConnected(false);
-        setLoadingResult(false);
+  const [checkingRun, setCheckingRun] = useState(false);
 
-        if (!runId) {
-            return;
+  const [runMissing, setRunMissing] = useState(false);
+
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+
+  useEffect(() => {
+    setEvents([]);
+    setStatus(null);
+    setCheckingRun(Boolean(runId));
+    setRunMissing(false);
+    setConnectionError(null);
+    setResult(null);
+    setError(null);
+    setConnected(false);
+    setLoadingResult(false);
+
+    if (!runId) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    let lastSequence = 0;
+
+    const recoverResult = async () => {
+      setLoadingResult(true);
+
+      try {
+        const run = await getAgentRun<TResult>(runId, controller.signal);
+
+        if (controller.signal.aborted) {
+          return;
         }
 
-        const controller = new AbortController();
+        setStatus(run.status);
 
-        let lastSequence = 0;
+        if (run.status === "completed") {
+          if (run.result === null) {
+            throw new Error("Completed run has no result");
+          }
 
-        const recoverResult = async () => {
-            setLoadingResult(true);
+          setResult(run.result);
+        }
 
-            try {
-                const run = await getAgentRun<TResult>(
-                    runId,
-                    controller.signal,
-                );
+        if (run.status === "failed") {
+          setError(run.errorMessage ?? "Agent execution failed");
+        }
+      } catch (error: unknown) {
+        if (!controller.signal.aborted) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Failed to retrieve agent result",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingResult(false);
+        }
+      }
+    };
 
-                if (controller.signal.aborted) {
-                    return;
-                }
+    let disconnect: (() => void) | undefined;
 
-                setStatus(run.status);
+    const initialiseConnection = async () => {
+      try {
+        const run = await getAgentRun<TResult>(runId, controller.signal);
 
-                if (run.status === 'completed') {
-                    if (run.result === null) {
-                        throw new Error(
-                            'Completed run has no result',
-                        );
-                    }
+        if (controller.signal.aborted) {
+          return;
+        }
 
-                    setResult(run.result);
-                }
+        setStatus(run.status);
+        setCheckingRun(false);
+      } catch (error: unknown) {
+        if (controller.signal.aborted) {
+          return;
+        }
 
-                if (run.status === 'failed') {
-                    setError(
-                        run.errorMessage ??
-                        'Agent execution failed',
-                    );
-                }
-            } catch (error: unknown) {
-                if (!controller.signal.aborted) {
-                    setError(
-                        error instanceof Error
-                            ? error.message
-                            : 'Failed to retrieve agent result',
-                    );
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoadingResult(false);
-                }
-            }
-        };
+        setCheckingRun(false);
 
-        const disconnect = connectAgentRun<TEvent>(
-            runId,
-            {
-                onEvent: event => {
-                    if (
-                        controller.signal.aborted ||
-                        event.runId !== runId ||
-                        event.sequence <= lastSequence
-                    ) {
-                        return;
-                    }
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          setRunMissing(true);
+          setError(
+            "The previous assessment no longer exists. " +
+              "You can start a new assessment.",
+          );
+        } else {
+          setConnectionError(
+            "Unable to retrieve the assessment. " +
+              "Please retry the connection.",
+          );
+        }
 
-                    lastSequence = event.sequence;
+        return;
+      }
 
-                    setEvents(previous => [
-                        ...previous,
-                        event,
-                    ]);
-                },
+      disconnect = connectAgentRun<TEvent>(runId, {
+        onEvent: (event) => {
+          if (
+            controller.signal.aborted ||
+            event.runId !== runId ||
+            event.sequence <= lastSequence
+          ) {
+            return;
+          }
 
-                onStatus: status => {
-                    if (!controller.signal.aborted) {
-                        setStatus(status);
-                    }
-                },
+          lastSequence = event.sequence;
 
-                onFinished: status => {
-                    if (!controller.signal.aborted) {
-                        setStatus(status);
-                        void recoverResult();
-                    }
-                },
+          setEvents((previous) => [...previous, event]);
+        },
 
-                onConnectionChange: connected => {
-                    if (!controller.signal.aborted) {
-                        setConnected(connected);
-                    }
-                },
+        onStatus: (status) => {
+          if (!controller.signal.aborted) {
+            setStatus(status);
+          }
+        },
 
-                onError: message => {
-                    if (!controller.signal.aborted) {
-                        setConnected(false);
-                        setError(message);
-                    }
-                },
-            },
-        );
+        onFinished: (status) => {
+          if (!controller.signal.aborted) {
+            setStatus(status);
+            void recoverResult();
+          }
+        },
 
-        return () => {
-            controller.abort();
-            disconnect();
-        };
-    }, [runId]);
+        onConnectionChange: (connected) => {
+          if (!controller.signal.aborted) {
+            setConnected(connected);
+          }
+        },
+
+        onError: (message) => {
+          if (!controller.signal.aborted) {
+            setConnected(false);
+            setConnectionError(message);
+          }
+        },
+      });
+    };
+
+    void initialiseConnection();
+
+    return () => {
+      controller.abort();
+      disconnect?.();
+    };
+  }, [runId, connectionAttempt]);
 
     const running =
+        checkingRun ||
         status === 'queued' ||
         status === 'processing';
 
-    return {
-        events,
-        status,
-        result,
-        error,
-        connected,
-        running,
-        loadingResult,
-    };
+    const retryConnection = () => {
+        setConnectionAttempt(previous => previous + 1);
+    };        
+
+  return {
+    events,
+    status,
+    result,
+    error,
+    connected,
+    running,
+    loadingResult,
+    checkingRun,
+    runMissing,
+    connectionError,
+    retryConnection,    
+  };
 }
