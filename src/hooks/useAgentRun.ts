@@ -44,6 +44,10 @@ export function useAgentRun<TEvent, TResult>(
 
   const [runInfo, setRunInfo] = useState<AgentRunInfo | null>(null);
 
+  // Why the last attempt failed, while the run is queued again for retry.
+  // Not an error: the run is still in progress.
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+
   useEffect(() => {
     setEvents([]);
     setRunInfo(null);
@@ -55,6 +59,7 @@ export function useAgentRun<TEvent, TResult>(
     setError(null);
     setConnected(false);
     setLoadingResult(false);
+    setRetryMessage(null);
 
     if (!runId) {
       return;
@@ -118,6 +123,9 @@ export function useAgentRun<TEvent, TResult>(
           subjectId: run.subjectId,
         });
         setStatus(run.status);
+        setRetryMessage(
+          run.status === "queued" ? run.errorMessage : null,
+        );
         setCheckingRun(false);
       } catch (error: unknown) {
         if (controller.signal.aborted) {
@@ -157,15 +165,17 @@ export function useAgentRun<TEvent, TResult>(
           setEvents((previous) => [...previous, event]);
         },
 
-        onStatus: (status) => {
+        onStatus: (status, errorMessage) => {
           if (!controller.signal.aborted) {
             setStatus(status);
+            setRetryMessage(status === "queued" ? errorMessage : null);
           }
         },
 
         onFinished: (status) => {
           if (!controller.signal.aborted) {
             setStatus(status);
+            setRetryMessage(null);
             void recoverResult();
           }
         },
@@ -198,6 +208,9 @@ export function useAgentRun<TEvent, TResult>(
         status === 'queued' ||
         status === 'processing';
 
+    /** An attempt failed and the run is queued again: not stuck, not failed. */
+    const retryPending = status === 'queued' && retryMessage !== null;
+
     const retryConnection = () => {
         setConnectionAttempt(previous => previous + 1);
     };        
@@ -214,6 +227,8 @@ export function useAgentRun<TEvent, TResult>(
     runMissing,
     runInfo,
     connectionError,
-    retryConnection,    
+    retryConnection,
+    retryPending,
+    retryMessage,
   };
 }

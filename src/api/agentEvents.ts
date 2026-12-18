@@ -54,6 +54,20 @@ export type AgentEvent = {
         type: 'agent_failed';
         error: string;
     }
+    | {
+        /**
+         * The attempt failed, in the agent (after `agent_failed`) or in the
+         * workflow's validation of a completed agent run (after
+         * `agent_completed`). `agent_completed` alone does not mean the run
+         * succeeded: only a completed run status does.
+         */
+        type: 'attempt_failed';
+        attempt: number;
+        maxAttempts: number;
+        /** The run was queued again for another attempt. */
+        retryScheduled: boolean;
+        error: string;
+    }
 );
 
 /** Mirrors AgentRunUsage in nestjs-playground src/agent/types/agent-run.type.ts. */

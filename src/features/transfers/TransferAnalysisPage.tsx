@@ -21,7 +21,10 @@ import { Title } from '../../components/ui/Title';
 import { Panel } from '../../components/ui/Panel';
 import { CustomCard } from '../../components/ui/CustomCard';
 import { AgentExecutionPanel } from '../../components/agent/AgentExecutionPanel';
-import type { AgentEvent } from '../../api/agentEvents';
+import {
+    groupEventsByAttempt,
+    type AgentEvent,
+} from '../../api/agentEvents';
 import {
     DEFAULT_RECOMMENDATIONS,
     DEFAULT_SEASON,
@@ -258,6 +261,13 @@ const TransferAnalysisPage = () => {
 
     const failed = !runMismatch && agent.status === 'failed';
 
+    // The agent finishing is not the analysis finishing: its draft is then
+    // validated, verified against the evidence and scored, and may be rejected.
+    const attemptCount = events.filter(event => event.type === 'agent_started').length;
+    const currentAttempt = groupEventsByAttempt(events).at(-1) ?? [];
+    const agentFinished = currentAttempt.some(event => event.type === 'agent_completed');
+    const retryPending = !runMismatch && agent.retryPending;
+
     const renderStatus = () => {
         if (!activeClubId) {
             return null;
@@ -344,7 +354,23 @@ const TransferAnalysisPage = () => {
             );
         }
 
+        if (retryPending) {
+            return (
+                <Alert severity="warning" icon={false}>
+                    <AlertTitle>
+                        Attempt failed · queued for retry
+                        {activeStored && ` · ${describeCriteria(activeStored.criteria)}`}
+                    </AlertTitle>
+                    {agent.retryMessage} The run has been queued again automatically and will
+                    restart when a worker picks it up, which can take a few minutes. There is no need
+                    to resubmit; you can leave the page and come back.
+                    <LinearProgress color="warning" sx={{ mt: 1.5 }} />
+                </Alert>
+            );
+        }
+
         if (submitting || running) {
+            const attempt = attemptCount > 1 ? ` (attempt ${attemptCount})` : '';
             const stage = submitting
                 ? 'Submitting the analysis request…'
                 : checking
@@ -353,7 +379,9 @@ const TransferAnalysisPage = () => {
                         ? 'Retrieving the completed report…'
                         : agent.status === 'queued'
                             ? 'Queued: waiting for an analysis worker.'
-                            : 'Processing: the agent is gathering squad, tactical and candidate evidence.';
+                            : agentFinished
+                                ? `Validating${attempt}: the agent has finished; its draft is being validated, checked against the retrieved evidence and scored.`
+                                : `Processing${attempt}: the agent is gathering squad, tactical and candidate evidence.`;
 
             return (
                 <Alert severity="info" icon={false}>
@@ -364,7 +392,9 @@ const TransferAnalysisPage = () => {
                                 ? 'Checking'
                                 : agent.status === 'queued'
                                     ? 'Queued'
-                                    : 'Processing'}
+                                    : agentFinished
+                                        ? 'Validating'
+                                        : 'Processing'}
                         {activeStored && ` · ${describeCriteria(activeStored.criteria)}`}
                     </AlertTitle>
                     {stage} This can take a few minutes; you can leave the page and come back.
@@ -487,9 +517,11 @@ const TransferAnalysisPage = () => {
                                                         ? 'success'
                                                         : agent.status === 'failed'
                                                             ? 'error'
-                                                            : 'primary'
+                                                            : retryPending
+                                                                ? 'warning'
+                                                                : 'primary'
                                                 }
-                                                label={agent.status}
+                                                label={retryPending ? 'retry pending' : agent.status}
                                             />
                                         )}
                                     </Stack>
@@ -508,6 +540,7 @@ const TransferAnalysisPage = () => {
                                             hasError={Boolean(agent.error)}
                                             loadingResult={agent.loadingResult}
                                             validated={report !== null}
+                                            retryPending={retryPending}
                                             emptyMessage="Waiting for the analysis to start."
                                         />
                                         {report && (

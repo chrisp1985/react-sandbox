@@ -48,7 +48,14 @@ export async function getAgentRun<TResult>(
 
 export type AgentRunStreamCallbacks<TEvent> = {
     onEvent: (event: PersistedAgentEvent<TEvent>) => void;
-    onStatus: (status: AgentRunStatus) => void;
+    /**
+     * `errorMessage` is set while a run that failed an attempt is queued
+     * again for retry, and null otherwise.
+     */
+    onStatus: (
+        status: AgentRunStatus,
+        errorMessage: string | null,
+    ) => void;
     onFinished: (status: 'completed' | 'failed') => void;
     onConnectionChange: (connected: boolean) => void;
     onError: (message: string) => void;
@@ -88,9 +95,15 @@ export function connectAgentRun<TEvent>(
         try {
             const data = JSON.parse(event.data) as {
                 status: AgentRunStatus;
+                errorMessage?: unknown;
             };
 
-            callbacks.onStatus(data.status);
+            callbacks.onStatus(
+                data.status,
+                typeof data.errorMessage === 'string'
+                    ? data.errorMessage
+                    : null,
+            );
         } catch {
             source.close();
 

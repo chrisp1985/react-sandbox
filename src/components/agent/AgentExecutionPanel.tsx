@@ -13,7 +13,10 @@ import {
     type AgentEvent,
 } from '../../api/agentEvents';
 import type { AgentRunStatus } from '../../api/agentRuns';
-import { AgentExecutionTimeline } from './AgentExecutionTimeline';
+import {
+    AgentExecutionTimeline,
+    type AttemptOutcome,
+} from './AgentExecutionTimeline';
 
 type Props = {
     events: AgentEvent[];
@@ -27,6 +30,11 @@ type Props = {
     loadingResult: boolean;
     /** A validated result is available. */
     validated: boolean;
+    /**
+     * An attempt failed and the run is queued again (useAgentRun.retryPending):
+     * shown as a pending retry rather than as a fresh queue.
+     */
+    retryPending?: boolean;
     title?: string;
     emptyMessage?: string;
     /** Set false to render without the surrounding card (e.g. in an accordion). */
@@ -47,6 +55,7 @@ export const AgentExecutionPanel = ({
     hasError,
     loadingResult,
     validated,
+    retryPending = false,
     title = 'Agent Execution Timeline',
     emptyMessage,
     framed = true,
@@ -64,6 +73,27 @@ export const AgentExecutionPanel = ({
     const executionAttempts = events.filter(
         event => event.type === 'agent_started',
     ).length;
+
+    // An earlier attempt was followed by another, so it did not complete the
+    // run. The latest one ends as the run does.
+    const outcomeOf = (index: number): AttemptOutcome | undefined => {
+        if (index < attempts.length - 1) {
+            return 'failed';
+        }
+
+        switch (status) {
+            case 'processing':
+                return 'running';
+            case 'completed':
+                return 'completed';
+            case 'failed':
+                return 'failed';
+            case 'queued':
+                return retryPending ? 'failed' : undefined;
+            default:
+                return undefined;
+        }
+    };
 
     const content = (
         <Stack spacing={2}>
@@ -90,8 +120,12 @@ export const AgentExecutionPanel = ({
                     <Chip color="primary" label="Submitting" />
                 )}
 
-                {!submitting && status === 'queued' && (
+                {!submitting && status === 'queued' && !retryPending && (
                     <Chip color="info" label="Queued" />
+                )}
+
+                {!submitting && status === 'queued' && retryPending && (
+                    <Chip color="warning" label="Attempt failed · retry pending" />
                 )}
 
                 {!submitting && status === 'processing' && (
@@ -151,6 +185,7 @@ export const AgentExecutionPanel = ({
                         <AgentExecutionTimeline
                             events={attempt}
                             emptyMessage={emptyMessage}
+                            outcome={outcomeOf(index)}
                         />
                     </Box>
                 ))
