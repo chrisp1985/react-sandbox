@@ -7,6 +7,13 @@ import { RandMRest } from '../features/rickmorty/RandMRest.tsx';
 import ElexonBMRSPage from '../features/energy/ElexonBMRSPage.tsx';
 import PlayersPage from '../features/players/PlayersPage.tsx';
 import AcademyPage from '../features/academy/AcademyPage.jsx';
+import TransferAnalysisPage from '../features/transfers/TransferAnalysisPage.tsx';
+import { lazy, Suspense } from 'react';
+
+// Test-fixture preview of the transfer report: development builds only.
+const TransferFixturePreviewPage = import.meta.env.DEV
+    ? lazy(() => import('../features/transfers/TransferFixturePreviewPage.tsx'))
+    : null;
 
 export const MyRoutes = () => {
     return (
@@ -19,7 +26,18 @@ export const MyRoutes = () => {
             <Route path="/projects/randmrest" element={<RandMRest />} />
             <Route path="/projects/elexon" element={<ElexonBMRSPage />} />
             <Route path="/projects/players" element={<PlayersPage />} />
-            <Route path="/projects/academy" element={<AcademyPage />} />            
+            <Route path="/projects/academy" element={<AcademyPage />} />
+            <Route path="/projects/transfers" element={<TransferAnalysisPage />} />
+            {TransferFixturePreviewPage && (
+              <Route
+                path="/projects/transfers/fixtures"
+                element={
+                  <Suspense fallback={null}>
+                    <TransferFixturePreviewPage />
+                  </Suspense>
+                }
+              />
+            )}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </>

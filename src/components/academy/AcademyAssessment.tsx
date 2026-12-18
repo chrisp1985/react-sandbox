@@ -24,7 +24,7 @@ import {
 } from '@mui/material';
 
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import { AgentExecutionTimeline } from './AgentExecutionTimeline';
+import { AgentExecutionPanel } from '../agent/AgentExecutionPanel';
 
 type AcademyAssessmentProps = {
     player: AcademyPlayer;
@@ -62,22 +62,6 @@ export const AcademyAssessment = ({
     const events = agent.events.map(
         event => event.payload,
     );
-
-    const attempts = events.reduce<AgentEvent[][]>(
-        (groups, event) => {
-            if (
-                event.type === 'agent_started' ||
-                groups.length === 0
-            ) {
-                groups.push([]);
-            }
-
-            groups[groups.length - 1].push(event);
-
-            return groups;
-        },
-        [],
-    );    
 
     const result =
         agent.result?.playerId === player.playerId
@@ -126,14 +110,6 @@ export const AcademyAssessment = ({
             setSubmitting(false);
         }
     };
-
-    const llmCalls = events.filter(
-        event => event.type === 'llm_call_started',
-    ).length;
-
-    const toolCalls = events.filter(
-        event => event.type === 'tool_started',
-    ).length;
 
     const recommendation =
         result?.assessment.recommendation;
@@ -194,129 +170,17 @@ export const AcademyAssessment = ({
                 </Alert>
             )}
 
-            <Card variant="outlined">
-                <CardContent>
-                    <Stack spacing={2}>
-                        <Typography variant="h6">
-                            Agent Execution Timeline
-                        </Typography>
-
-                        <Stack
-                            direction="row"
-                            spacing={1}
-                            flexWrap="wrap"
-                        >
-                            <Chip
-                                label={`LLM calls: ${llmCalls}`}
-                            />
-
-                            <Chip
-                                label={`Tool calls: ${toolCalls}`}
-                            />
-
-                            {submitting && (
-                                <Chip
-                                    color="primary"
-                                    label="Submitting"
-                                />
-                            )}
-
-                            {!submitting &&
-                                agent.status === 'queued' && (
-                                    <Chip
-                                        color="info"
-                                        label="Queued"
-                                    />
-                                )}
-
-                            {!submitting &&
-                                agent.status === 'processing' && (
-                                    <Chip
-                                        color="primary"
-                                        label="Processing"
-                                    />
-                                )}
-
-                            {agent.running &&
-                                !agent.connected &&
-                                !agent.error && (
-                                    <Chip
-                                        color="warning"
-                                        label="Connecting / reconnecting"
-                                    />
-                                )}
-
-                            {agent.loadingResult && (
-                                <Chip
-                                    color="info"
-                                    label="Retrieving result"
-                                />
-                            )}
-
-                            {result && (
-                                <Chip
-                                    color="success"
-                                    label="Validated"
-                                />
-                            )}
-
-                            {agent.status === 'failed' && (
-                                <Chip
-                                    color="error"
-                                    label="Failed"
-                                />
-                            )}
-                        </Stack>
-
-                        {runId && (
-                            <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{
-                                    overflowWrap: 'anywhere',
-                                }}
-                            >
-                                Run ID: {runId}
-                            </Typography>
-                        )}
-
-                        <Divider />
-
-                        {attempts.length === 0 ? (
-                            <AgentExecutionTimeline events={[]} />
-                        ) : (
-                            attempts.map((attempt, index) => (
-                                <Box key={index}>
-                                    {attempts.length > 1 && (
-                                        <Typography
-                                            variant="subtitle1"
-                                            fontWeight={600}
-                                            sx={{ mb: 2 }}
-                                        >
-                                            Execution Attempt {index + 1}
-                                        </Typography>
-                                    )}
-
-                                    <AgentExecutionTimeline
-                                        events={attempt}
-                                    />
-                                </Box>
-                            ))
-                        )}
-
-                        {agent.running && (
-                            <Typography
-                                variant="caption"
-                                color="text.secondary"
-                            >
-                                {agent.connected
-                                    ? 'Connected to execution stream'
-                                    : 'Disconnected from execution stream'}
-                            </Typography>
-                        )}
-                    </Stack>
-                </CardContent>
-            </Card>
+            <AgentExecutionPanel
+                events={events}
+                runId={runId}
+                status={agent.status}
+                submitting={submitting}
+                running={agent.running}
+                connected={agent.connected}
+                hasError={Boolean(agent.error)}
+                loadingResult={agent.loadingResult}
+                validated={Boolean(result)}
+            />
 
             <Card variant="outlined">
                 <CardContent>

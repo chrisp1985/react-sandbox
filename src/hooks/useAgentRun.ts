@@ -7,7 +7,21 @@ import {
   type PersistedAgentEvent,
 } from "../api/agentRuns";
 
-export function useAgentRun<TEvent, TResult>(runId: string | null) {
+export type AgentRunInfo = {
+  runId: string;
+  runType: string;
+  subjectId: string;
+};
+
+export type UseAgentRunOptions = {
+  /** Noun used in user-facing messages, e.g. "assessment" or "analysis". */
+  noun?: string;
+};
+
+export function useAgentRun<TEvent, TResult>(
+  runId: string | null,
+  { noun = "assessment" }: UseAgentRunOptions = {},
+) {
   const [events, setEvents] = useState<PersistedAgentEvent<TEvent>[]>([]);
 
   const [status, setStatus] = useState<AgentRunStatus | null>(null);
@@ -28,8 +42,11 @@ export function useAgentRun<TEvent, TResult>(runId: string | null) {
 
   const [connectionAttempt, setConnectionAttempt] = useState(0);
 
+  const [runInfo, setRunInfo] = useState<AgentRunInfo | null>(null);
+
   useEffect(() => {
     setEvents([]);
+    setRunInfo(null);
     setStatus(null);
     setCheckingRun(Boolean(runId));
     setRunMissing(false);
@@ -95,6 +112,11 @@ export function useAgentRun<TEvent, TResult>(runId: string | null) {
           return;
         }
 
+        setRunInfo({
+          runId: run.runId,
+          runType: run.runType,
+          subjectId: run.subjectId,
+        });
         setStatus(run.status);
         setCheckingRun(false);
       } catch (error: unknown) {
@@ -107,12 +129,12 @@ export function useAgentRun<TEvent, TResult>(runId: string | null) {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
           setRunMissing(true);
           setError(
-            "The previous assessment no longer exists. " +
-              "You can start a new assessment.",
+            `The previous ${noun} no longer exists. ` +
+              `You can start a new ${noun}.`,
           );
         } else {
           setConnectionError(
-            "Unable to retrieve the assessment. " +
+            `Unable to retrieve the ${noun}. ` +
               "Please retry the connection.",
           );
         }
@@ -169,7 +191,7 @@ export function useAgentRun<TEvent, TResult>(runId: string | null) {
       controller.abort();
       disconnect?.();
     };
-  }, [runId, connectionAttempt]);
+  }, [runId, connectionAttempt, noun]);
 
     const running =
         checkingRun ||
@@ -190,6 +212,7 @@ export function useAgentRun<TEvent, TResult>(runId: string | null) {
     loadingResult,
     checkingRun,
     runMissing,
+    runInfo,
     connectionError,
     retryConnection,    
   };

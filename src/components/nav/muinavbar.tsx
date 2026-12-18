@@ -130,7 +130,8 @@ const MuiNavBar = () => {
             <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/randmrest")}>Rick & Morty</MenuItem>
             <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/elexon")}>Elexon BMRS</MenuItem>
             <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/players")}>Players</MenuItem>
-            <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/academy")}>Academy</MenuItem>            
+            <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/academy")}>Academy</MenuItem>
+            <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/transfers")}>PL Transfer Analysis</MenuItem>
             <Divider />
             <ListSubheader sx={{ ...menuItemStyle, lineHeight: 2 }}>Theme</ListSubheader>
             {renderThemeItems()}
@@ -170,7 +171,10 @@ const MuiNavBar = () => {
           </MenuItem>          
           <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/academy")}>
               Academy
-          </MenuItem>           
+          </MenuItem>
+          <MenuItem sx={menuItemStyle} onClick={() => goTo("/projects/transfers")}>
+              Premier League Transfer Analysis
+          </MenuItem>
         </Menu>
         <Menu
           anchorEl={themeAnchor}

@@ -1,4 +1,5 @@
-import type { AgentEvent } from '../../api/academy';
+import type { AgentEvent } from '../../api/agentEvents';
+import { formatToolName } from './toolLabels';
 import {
     Alert,
     Box,
@@ -15,6 +16,8 @@ import BuildIcon from '@mui/icons-material/Build';
 
 type Props = {
     events: AgentEvent[];
+    /** Shown before any event has arrived. */
+    emptyMessage?: string;
 };
 
 type TimelineItem = {
@@ -26,19 +29,6 @@ type TimelineItem = {
     status: 'running' | 'completed' | 'failed';
     durationMs?: number;
 };
-
-function formatToolName(name: string): string {
-    switch (name) {
-        case 'get_academy_player':
-            return 'Retrieve academy player evidence';
-
-        case 'search_academy_policies':
-            return 'Search academy policies';
-
-        default:
-            return name.replaceAll('_', ' ');
-    }
-}
 
 function buildTimeline(
     events: AgentEvent[],
@@ -131,6 +121,7 @@ function buildTimeline(
 
 export const AgentExecutionTimeline = ({
     events,
+    emptyMessage = 'Awaiting assessment.',
 }: Props) => {
     const items = buildTimeline(events);
 
@@ -141,7 +132,7 @@ export const AgentExecutionTimeline = ({
     if (events.length === 0) {
         return (
             <Typography color="text.secondary">
-                Awaiting assessment.
+                {emptyMessage}
             </Typography>
         );
     }
