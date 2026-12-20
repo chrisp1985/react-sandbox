@@ -1,5 +1,10 @@
 import type { AgentEvent } from '../../api/agentEvents';
-import { formatToolName } from './toolLabels';
+import {
+    buildTimeline,
+    type AttemptOutcome,
+    type TimelineItem,
+    type TimelineItemStatus,
+} from './agentTimeline';
 import {
     Alert,
     AlertTitle,
@@ -16,30 +21,13 @@ import PsychologyIcon from '@mui/icons-material/Psychology';
 import BuildIcon from '@mui/icons-material/Build';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
-
-/**
- * How the attempt shown ended, as far as the run tells: `running` while the
- * run is still processing it, `failed` once it was released for retry or the
- * run failed, `completed` once the run completed. The agent finishing is not
- * enough: the workflow validates its output afterwards.
- */
-export type AttemptOutcome = 'running' | 'completed' | 'failed';
+import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
 type Props = {
     events: AgentEvent[];
     /** Shown before any event has arrived. */
     emptyMessage?: string;
     outcome?: AttemptOutcome;
-};
-
-type TimelineItem = {
-    id: string;
-    title: string;
-    detail?: string;
-    toolName?: string;
-    kind: 'llm' | 'tool' | 'agent' | 'validation';
-    status: 'running' | 'completed' | 'failed';
-    durationMs?: number;
 };
 
 const ITEM_ICONS = {
@@ -55,132 +43,37 @@ const ItemIcon = ({ kind }: { kind: TimelineItem['kind'] }) => {
     return <Icon fontSize="small" />;
 };
 
-function buildTimeline(
-    events: AgentEvent[],
-    outcome: AttemptOutcome | undefined,
-): TimelineItem[] {
-    const items = new Map<string, TimelineItem>();
+const STATUS_CHIP_COLORS = {
+    running: 'primary',
+    completed: 'success',
+    failed: 'error',
+    interrupted: 'warning',
+} as const;
 
-    for (const event of events) {
-        switch (event.type) {
-            case 'llm_call_started': {
-                const id = `llm-${event.iteration}`;
-
-                items.set(id, {
-                    id,
-                    title: `LLM call #${event.iteration}`,
-                    kind: 'llm',
-                    status: 'running',
-                });
-
-                break;
-            }
-
-            case 'llm_call_completed': {
-                const item = items.get(
-                    `llm-${event.iteration}`,
-                );
-
-                if (item) {
-                    item.status = 'completed';
-                    item.durationMs = event.durationMs;
-                    item.detail =
-                        `${event.inputTokens.toLocaleString()} input tokens · ` +
-                        `${event.outputTokens.toLocaleString()} output tokens · ` +
-                        `${event.stopReason ?? 'unknown'}`;
-                }
-
-                break;
-            }
-
-            case 'tool_requested': {
-                items.set(event.toolCallId, {
-                    id: event.toolCallId,
-                    title: formatToolName(event.toolName),
-                    toolName: event.toolName,
-                    detail: JSON.stringify(event.input),
-                    kind: 'tool',
-                    status: 'running',
-                });
-
-                break;
-            }
-
-            case 'tool_completed': {
-                const item = items.get(event.toolCallId);
-
-                if (item) {
-                    item.status = 'completed';
-                    item.durationMs = event.durationMs;
-                }
-
-                break;
-            }
-
-            case 'tool_failed': {
-                const item = items.get(event.toolCallId);
-
-                if (item) {
-                    item.status = 'failed';
-                    item.durationMs = event.durationMs;
-                    item.detail = event.error;
-                }
-
-                break;
-            }
-
-            case 'agent_failed': {
-                for (const item of items.values()) {
-                    if (item.status === 'running') {
-                        item.status = 'failed';
-                        item.detail = event.error;
-                    }
-                }
-
-                break;
-            }
-
-            case 'agent_completed': {
-                items.set('agent-completed', {
-                    id: 'agent-completed',
-                    title: 'Agent finished',
-                    detail: 'The agent returned its answer for validation.',
-                    kind: 'agent',
-                    status: 'completed',
-                    durationMs: event.durationMs,
-                });
-
-                break;
-            }
-        }
+const StatusIcon = ({ status }: { status: TimelineItemStatus }) => {
+    switch (status) {
+        case 'running':
+            return <CircularProgress size={22} />;
+        case 'failed':
+            return <ErrorOutlineIcon color="error" />;
+        case 'interrupted':
+            return <StopCircleOutlinedIcon color="warning" />;
+        default:
+            return <CheckCircleOutlineIcon color="success" />;
     }
+};
 
-    // After the agent finishes, the workflow validates its output: show that
-    // step separately, so a finished agent is not mistaken for a finished run.
-    if (items.has('agent-completed')) {
-        const attemptFailed = events.find(
-            event => event.type === 'attempt_failed',
-        );
-        const status = attemptFailed ? 'failed' : outcome;
-
-        if (status) {
-            items.set('validation', {
-                id: 'validation',
-                title: 'Output validation',
-                detail:
-                    attemptFailed?.error ??
-                    (status === 'running'
-                        ? 'Validating the agent output and checking it against the evidence…'
-                        : status === 'failed'
-                            ? 'The agent output was not accepted.'
-                            : 'The agent output was validated and accepted.'),
-                kind: 'validation',
-                status,
-            });
-        }
+function statusLabel(item: TimelineItem): string {
+    switch (item.status) {
+        case 'running':
+            return 'Running';
+        case 'failed':
+            return 'Failed';
+        case 'interrupted':
+            return 'Interrupted';
+        default:
+            return `${item.durationMs ?? 0}ms`;
     }
-
-    return Array.from(items.values());
 }
 
 export const AgentExecutionTimeline = ({
@@ -220,13 +113,7 @@ export const AgentExecutionTimeline = ({
                         alignItems="center"
                         sx={{ width: 28, flexShrink: 0 }}
                     >
-                        {item.status === 'running' ? (
-                            <CircularProgress size={22} />
-                        ) : item.status === 'failed' ? (
-                            <ErrorOutlineIcon color="error" />
-                        ) : (
-                            <CheckCircleOutlineIcon color="success" />
-                        )}
+                        <StatusIcon status={item.status} />
 
                         {index < items.length - 1 && (
                             <Box
@@ -255,20 +142,8 @@ export const AgentExecutionTimeline = ({
 
                             <Chip
                                 size="small"
-                                label={
-                                    item.status === 'running'
-                                        ? 'Running'
-                                        : item.status === 'failed'
-                                            ? 'Failed'
-                                            : `${item.durationMs ?? 0}ms`
-                                }
-                                color={
-                                    item.status === 'running'
-                                        ? 'primary'
-                                        : item.status === 'failed'
-                                            ? 'error'
-                                            : 'success'
-                                }
+                                label={statusLabel(item)}
+                                color={STATUS_CHIP_COLORS[item.status]}
                                 variant="outlined"
                             />
                         </Stack>

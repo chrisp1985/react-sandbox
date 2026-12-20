@@ -13,10 +13,8 @@ import {
     type AgentEvent,
 } from '../../api/agentEvents';
 import type { AgentRunStatus } from '../../api/agentRuns';
-import {
-    AgentExecutionTimeline,
-    type AttemptOutcome,
-} from './AgentExecutionTimeline';
+import { AgentExecutionTimeline } from './AgentExecutionTimeline';
+import type { AttemptOutcome } from './agentTimeline';
 
 type Props = {
     events: AgentEvent[];
